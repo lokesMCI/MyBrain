@@ -48,3 +48,6 @@ venv/
 .env
 **/.env
 !**/.env.example
+
+# Vercel
+.vercel

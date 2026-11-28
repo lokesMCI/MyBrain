@@ -71,3 +71,13 @@ current server state instead of fabricating it, and post-routing advance remains
 mock-only. Cohort preview creates a backend draft (the contract requires an ID)
 and reuses that draft when saved unchanged. Real-server verification requires a
 reachable backend URL; automated tests use controlled contract fixtures.
+
+## Deploy to Vercel
+
+1. Import the repo in Vercel (framework preset: "Other"; `vercel.json` sets install/build).
+2. Build uses Nitro's `vercel` preset (`NITRO_PRESET=vercel`), output goes to `.vercel/output`.
+3. Optional env var `VITE_API_BASE_URL` = your backend origin (leave unset for the in-memory mock demo).
+   The backend (`backend/`, FastAPI + WebSocket) cannot run on Vercel; host it elsewhere
+   (Render/Railway/Fly) over HTTPS/WSS and set that URL, or paste it at runtime in the backend settings.
+
+Local check: `NITRO_PRESET=vercel bun run build`.
