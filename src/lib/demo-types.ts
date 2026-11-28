@@ -122,4 +122,5 @@ export interface DemoState {
   tokens: number;
   asrSeconds: number;
   cost: number;
+  nbc?: import("./api").NbcItem[];
 }

@@ -55,6 +55,10 @@ describe('runtime backend settings', () => {
   });
 });
 describe('wire events', () => {
+  it('preserves the backend translation on finalized captions', () => {
+    expect(normalizeCallEvent({ type: 'caption.final', id: 'cap-2', speaker: 'customer', text: 'สวัสดี', translation: 'Hello' }))
+      .toMatchObject({ type: 'caption.final', caption: { text: { th: 'สวัสดี', en: 'Hello' } } });
+  });
   it('uses cueType rather than the cue.new event name as the cue kind', () => {
     const e = normalizeCallEvent({ type: 'cue.new', id: 'cue-7', cueType: 'scam', title: 'Scam', detail: 'Do not transfer', t: 12 });
     expect(e).toMatchObject({ type: 'cue.new', cue: { id: 'cue-7', kind: 'scam', at: 12 } });
@@ -76,6 +80,12 @@ describe('wire events', () => {
   });
 });
 describe('REST and socket contract', () => {
+  it('sends translation toggle changes to the active session', async () => {
+    await connection.api.setConsent({ recording: true, ai: true, marketing: false });
+    await connection.api.connectCall();
+    await connection.api.setCallTranslation(false);
+    expect(requests.filter(r => r.path === '/api/calls/session-42/translate').at(-1)?.body).toEqual({ on: false });
+  });
   it('creates a session with explicit consents and reuses one socket for replay and upload', async () => {
     await connection.api.setConsent({ recording: true, ai: true, marketing: false });
     await connection.api.replayCall();

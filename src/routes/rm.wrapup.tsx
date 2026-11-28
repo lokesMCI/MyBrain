@@ -46,7 +46,7 @@ function Wrapup() {
   const open = state?.asks.filter((x) => !x.done) ?? [];
   return (
     <div>
-      <Dialog open={!dismissed && open.length > 0} onOpenChange={(v) => !v && setDismissed(true)}>
+      <Dialog open={!dismissed && open.length > 0 && d?.meeting.status !== "ended"} onOpenChange={(v) => !v && setDismissed(true)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-cue-compliance">

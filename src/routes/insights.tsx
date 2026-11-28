@@ -55,7 +55,7 @@ function Insights() {
   const d = useApi(["demo"], () => api.getDemoState("insights")).data;
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => { if (api.mode === "MOCK" && d?.presenterStep === 8) setSelected("th2"); }, [d?.presenterStep]);
-  const detail = useApi(["theme", selected], () => selected ? api.getTheme(selected) : Promise.resolve(undefined)).data;
+  const detail = useApi(["theme", selected], () => selected ? api.getTheme(selected) : Promise.resolve(null)).data;
   const products = useApi(["catalogue"], () => api.getCatalogue()).data;
   const theme = detail ?? d?.themes.find((x) => x.id === selected);
   if (!stats || !d) return <Loading />;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Mic, Upload, RotateCcw, PhoneOff, Activity, ShieldCheck } from "lucide-react";
+import { Mic, Upload, RotateCcw, PhoneOff, Activity, ShieldCheck, Compass, CheckCircle2, Circle, Languages } from "lucide-react";
 import { toast } from "sonner";
 import { api, DEMO_MEETING_ID } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { CueTag, Loading, PageHeader, RmTabs, cueStyle } from "@/components/trustloop/ui";
 import { Badge, CheckRow, Sheet, Toggle, selectClass } from "@/components/trustloop/controls";
 import { PreCallBrief } from "@/components/trustloop/PreCallBrief";
+import { IncomingCall } from "@/components/trustloop/IncomingCall";
 import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/rm/live")({
   head: () => ({
@@ -32,14 +33,14 @@ export const Route = createFileRoute("/rm/live")({
   component: Live,
 });
 const fmt = (n: number) =>
-  String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
+  String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 function Live() {
   const { t, tr, lang } = useI18n();
   const qc = useQueryClient();
   const call = useApi(["call", DEMO_MEETING_ID], () => api.getCallState(DEMO_MEETING_ID)).data;
   const d = useApi(["demo"], () => api.getDemoState()).data;
   const [translation, setTranslation] = useState(true);
-  const [source, setSource] = useState("th");
+  const [answered, setAnswered] = useState(false);
   const [wrap, setWrap] = useState(false);
   const [consent, setConsent] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -87,6 +88,15 @@ function Live() {
     if (!d?.consent.recording) setConsent(true);
     else void execute(action);
   };
+  // Incoming call: rings until the RM accepts. Accepting uses the consent the customer gave in the app when she asked to talk.
+  const ringing = !!call && !!d && !answered && call.captions.length === 0 && !call.partial && call.meeting.status !== "ended";
+  const accept = async () => {
+    setAnswered(true);
+    try {
+      if (!d?.consent.recording) await api.setConsent({ recording: true, ai: true, marketing: true });
+      await execute("replay");
+    } catch (e) { toast.error(e instanceof Error ? e.message : t("invalidForm")); }
+  };
   const end = async () => {
     await api.endCall(DEMO_MEETING_ID);
     setWrap(false);
@@ -115,7 +125,33 @@ function Live() {
       ) : (
         <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)_300px]">
           <aside className="xl:border-r xl:pr-5">
-            <PreCallBrief />
+            <div className="mb-4">
+            {!!d.nbc?.length && (
+              <section className="trust-enter rounded-xl border-2 border-accent/50 bg-accent/5 p-3 shadow-sm">
+                <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-primary">
+                  <Compass className="size-4 text-accent" /> {t("nextConversation")}
+                </h2>
+                <div className="space-y-3">
+                  {d.nbc.map((item) => (
+                    <div key={item.id} className="trust-enter">
+                      <h3 className="text-sm font-semibold text-accent">{item.title}</h3>
+                      <p className="mb-1.5 text-[11px] text-muted-foreground">{item.why}</p>
+                      <ul className="space-y-1">
+                        {item.steps.map((st) => (
+                          <li key={st.id} className={cn("flex items-start gap-1.5 text-xs", st.done && "text-muted-foreground line-through")}>
+                            {st.done ? <CheckCircle2 className="mt-px size-3.5 shrink-0 text-cue-opportunity" /> : <Circle className="mt-px size-3.5 shrink-0 text-accent" />}
+                            {st.text}
+                          </li>
+                        ))}
+                      </ul>
+                      {item.notes.map((n) => <p key={n} className="mt-1.5 rounded-md bg-card px-2 py-1 text-[11px] text-primary">{n}</p>)}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+            </div>
+            <PreCallBrief live />
           </aside>
           <section className="min-w-0">
             <div className="mb-3 flex flex-wrap gap-2">
@@ -167,18 +203,11 @@ function Live() {
                 </select>
               </label>
             )}
-            <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_120px]">
-              <Toggle label={t("translation")} checked={translation} onChange={setTranslation} />
-              <select
-                aria-label={t("sourceLang")}
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                className={selectClass}
-              >
-                <option value="th">ไทย</option>
-                <option value="en">English</option>
-                <option value="isan">{t("isan")}</option>
-              </select>
+            <div className="flex items-center gap-2">
+              <Languages className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex-1">
+                <Toggle label="Translate customer to English" checked={translation} onChange={(on) => { setTranslation(on); void api.setCallTranslation(on).catch(e => toast.error(e instanceof Error ? e.message : t("invalidForm"))); }} />
+              </div>
             </div>
             <div className="mb-3 flex flex-wrap gap-2">
               <Badge tone="green">
@@ -224,11 +253,18 @@ function Live() {
                     <p className="mb-1 text-[10px] font-semibold uppercase opacity-60">
                       {c.speaker === "rm" ? "RM · Nok" : "Customer · Malee"} · {fmt(c.at)}
                     </p>
-                    <p>{source === "en" ? c.text.en : c.text.th}</p>
-                    {translation && (
-                      <p className="mt-2 border-t border-current/10 pt-2 text-xs opacity-65">
-                        {source === "en" ? c.text.th : c.text.en}
-                      </p>
+                    {c.speaker === "rm" ? (
+                      <p>{c.text.en}</p>
+                    ) : (
+                      <>
+                        <p>{c.text.th}</p>
+                        {translation && c.text.en && c.text.en !== c.text.th && (
+                          <p className="mt-2 border-t border-current/10 pt-2 text-[13px] font-medium text-primary">
+                            <span className="mr-1 text-[10px] font-semibold uppercase text-muted-foreground">EN</span>
+                            {c.text.en}
+                          </p>
+                        )}
+                      </>
                     )}
                     {d.guardEvents
                       .filter((g) => g.afterCaption === c.id && g.type === "PROMPT_INJECTION_IGNORED")
@@ -253,7 +289,7 @@ function Live() {
                   )}
                 >
                   <p className="max-w-[90%] rounded-xl bg-secondary px-4 py-3 text-sm italic text-muted-foreground">
-                    {source === "en" ? call.partial.text.en : call.partial.text.th}…
+                    {call.partial.text.th}
                   </p>
                 </div>
               )}
@@ -347,6 +383,7 @@ function Live() {
           </aside>
         </div>
       )}
+      {ringing && <IncomingCall busy={busy} onAccept={() => void accept()} onDecline={() => setAnswered(true)} />}
       <Sheet title={t("wrapWarnings")} open={wrap} onClose={() => setWrap(false)}>
         <ul className="space-y-2 text-sm text-cue-compliance">
           {d?.wrapWarnings?.map((warning, index) => <li key={index}>{warning}</li>)}

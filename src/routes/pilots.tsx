@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, FlaskConical, ThumbsUp, Users, ArrowRight } from "lucide-react";
+import { Plus, FlaskConical, ArrowRight, Lightbulb, CheckCircle2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { PilotInput } from "@/lib/demo-types";
@@ -37,7 +37,7 @@ function Pilots() {
   const d = useApi(["demo"], () => api.getDemoState("insights")).data;
   const [create, setCreate] = useState(false);
   const [results, setResults] = useState<string | null>(null);
-  const resultData = useApi(["pilot-results", results], () => results ? api.getPilotResults(results) : Promise.resolve(undefined)).data;
+  const resultData = useApi(["pilot-results", results], () => results ? api.getPilotResults(results) : Promise.resolve(null)).data;
   const [input, setInput] = useState<PilotInput>({
     name: "",
     themeId: "th2",
@@ -102,7 +102,7 @@ function Pilots() {
                 <Badge
                   tone={p.stage === "Live" ? "green" : p.stage === "Ended" ? "neutral" : "amber"}
                 >
-                  {p.stage === "Live"
+                  {p.recommended && p.stage === "Draft" ? "Recommended" : p.stage === "Live"
                     ? t("live")
                     : p.stage === "Draft"
                       ? t("draft")
@@ -112,21 +112,33 @@ function Pilots() {
                 </Badge>
               </div>
               <h2 className="mb-2 mt-5 text-lg font-semibold text-primary">{tr(p.name)}</h2>
-              <p className="mb-5 flex-1 text-sm text-muted-foreground">{tr(p.description)}</p>
-              <p className="mb-2 flex items-center gap-2 text-sm">
-                <Users className="size-4 text-muted-foreground" />
-                {p.enrolled} / {p.capacity} {t("enrolled")}
+              <p className="mb-4 text-sm text-muted-foreground">{tr(p.description)}</p>
+              {p.evidence && (
+                <p className="mb-4 flex gap-2 rounded-xl bg-accent/10 p-3 text-xs text-primary">
+                  <Lightbulb className="size-4 shrink-0 text-accent" />
+                  <span><strong>Why recommended: </strong>{p.evidence}</span>
+                </p>
+              )}
+              {!!p.features?.length && (
+                <ul className="mb-4 space-y-1.5">
+                  {p.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2 text-sm">
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-cue-opportunity" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mb-4 flex flex-1 items-start gap-2 border-l-2 border-cue-compliance pl-3 text-xs text-muted-foreground">
+                <ShieldCheck className="mt-px size-3.5 shrink-0" />
+                {tr(p.facts)}
               </p>
-              <Meter value={(p.enrolled / p.capacity) * 100} />
-              <div className="my-4 flex justify-between text-xs text-muted-foreground">
+              <div className="mb-4 flex justify-between text-xs text-muted-foreground">
+                <span>Risk: {p.risk}</span>
                 <span>
                   {t("endDate")}: {p.endDate}
                 </span>
-                <span>★ {p.satisfaction || "—"}</span>
               </div>
-              <Button variant="outline" onClick={() => setResults(p.id)}>
-                {t("result")}
-              </Button>
               {p.stage !== "Live" && p.stage !== "Ended" && (
                 <Button className="mt-2" onClick={() => void api.launchPilot(p.id)}>
                   {t("launch")} · {p.stage === "Draft" ? t("staffOnly") : t("invitedCohort")}

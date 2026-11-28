@@ -4,7 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import { CustomerCard } from "./CustomerCard";
 import { Badge, Meter } from "./controls";
 import { AlertTriangle, History, GraduationCap } from "lucide-react";
-export function PreCallBrief() {
+export function PreCallBrief({ live = false }: { live?: boolean }) {
   const { t, tr } = useI18n();
   const meetings = useApi(["meetings"], () => api.listMeetings()).data;
   const brief = useApi(["brief", DEMO_MEETING_ID], () => api.getBrief(DEMO_MEETING_ID)).data;
@@ -44,7 +44,8 @@ export function PreCallBrief() {
           <GraduationCap className="size-3" />
           {t("daughter")}
         </Badge>
-        <div className="mt-5 border-t pt-4">
+        {/* During the call the next best conversation is built live (right column), never shown up front */}
+        {!live && <div className="mt-5 border-t pt-4">
           <h3 className="text-sm font-semibold text-primary">{t("nextConversation")}</h3>
           <p className="mt-2 text-sm text-accent">{t("educationGoal")}</p>
           <details className="mt-3 text-xs">
@@ -63,7 +64,7 @@ export function PreCallBrief() {
             <p className="mt-2 text-cue-scam line-through">{t("blockedInsurance")}</p>
             <p className="mt-2 text-cue-scam line-through">{t("blockedEquity")}</p>
           </details>
-        </div>
+        </div>}
       </div>
     </div>
   );

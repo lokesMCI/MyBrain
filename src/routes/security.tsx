@@ -61,10 +61,15 @@ function Security() {
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-8">
           <section>
-            <h2 className="mb-4 flex items-center gap-2 font-semibold">
-              <PauseCircle className="size-4 text-cue-compliance" />
-              {t("monitors")}
-            </h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <PauseCircle className="size-4 text-cue-compliance" />
+                {t("monitors")}
+              </h2>
+              <Button size="sm" variant="outline" disabled={!d.monitors[0]} onClick={() => void api.simulateComplaints(d.monitors[0]?.productId ?? "").catch(() => {})}>
+                Simulate complaint spike
+              </Button>
+            </div>
             <div className="space-y-3">
               {d.monitors.map((m) => (
                 <div key={m.productId} className="rounded-xl border bg-card p-4">

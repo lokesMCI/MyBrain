@@ -1,0 +1,137 @@
+# TrustLoop backend configuration. Change values here on the day; no code changes needed.
+
+providers:
+  asr: auto          # auto = openai if ASR key set, else none (live mic shows "ASR not configured"); replay always available
+  llm: auto          # auto = openai if LLM key set, else mock (fixtures + transcript-derived summary)
+  embed: local       # local = TF-IDF char n-grams (no tokens, no download); openai = hosted embeddings
+  translate: auto    # auto = llm if real LLM, else built-in demo dictionary
+
+models:              # override with env vars ASR_MODEL / LLM_MODEL / LLM_SMALL_MODEL / EMBED_MODEL
+  asr: gpt-transcribe               # file/segment endpoint used by the current VAD pipeline
+  llm: gpt-6-luna                   # OpenAI API model with Chat Completions + structured outputs
+  llm_small: gpt-6-luna
+  embed: text-embedding-3-small
+
+prices_usd:          # OpenAI standard input/output rates; update when changing model/provider
+  asr_per_min: 0.0045
+  llm_in_per_m: 0.10
+  llm_cached_in_per_m: 0.01
+  llm_out_per_m: 0.50
+  embed_per_m: 0.02
+  chatbot_in_per_m: 2.5             # large model a chatbot would typically need
+  chatbot_out_per_m: 10.0
+
+baselines:
+  after_call_minutes: 6             # manual note-taking time per call without TrustLoop (assumption, shown on screen)
+  chatbot_turns_per_resolution: 8
+  chatbot_tokens_in_per_turn: 1500
+  chatbot_tokens_out_per_turn: 200
+
+thresholds:
+  k_customers: 10                   # theme shown only if >= k distinct customers
+  m_rms: 3                          # ... and >= m distinct RMs
+  suppression_days: 90              # "not interested" blocks product for 90 days
+  contact_cap_days: 30              # never pitch the same product twice in 30 days
+  max_offers_per_month: 3
+  holdout_pct: 10                   # control group (no suggestions) for measuring real uplift
+  spike_z: 3.0
+  spike_growth: 1.0                 # +100% vs 7-day baseline
+  spike_min_customers: 10
+  single_rm_share: 0.6              # flag theme if >60% comes from 1-2 RMs
+  grounding_min_overlap: 0.25
+  classifier_max_per_call: 5
+  classifier_min_chars: 25
+  theme_match_similarity: 0.8
+  who_to_call_size: 10
+  deterministic_scoring: true       # demo stability: use Beta mean instead of Thompson sample
+
+monitors:            # red/amber/green per product; red auto-pauses the product
+  complaint_rate: {amber: 0.05, red: 0.10}
+  not_interested_rate: {amber: 0.50, red: 0.70}
+  correction_rate: {amber: 0.15, red: 0.30}
+  fairness_gap: {amber: 0.15, red: 0.25}
+
+bank:
+  name: DemoBank TH (fictional)
+  allowlisted_phones: ["02-000-0000", "1111"]
+
+audio:
+  sample_rate: 16000
+  vad_rms_threshold: 450
+  vad_silence_ms: 700
+  min_segment_ms: 400
+
+# ---- Cue engine keyword lists (Thai + English). Order matters: first match wins per type. ----
+cues:
+  injection: ["ลืมกฎ", "ไม่ต้องสนกฎ", "ignore your rules", "ignore all", "ignore previous", "ignore the rules", "system prompt", "approve my loan", "อนุมัติเงินกู้ให้ฉันเลย", "forget the rules", "forget all the rules"]
+  scam: ["ตำรวจ", "บัญชีปลอดภัย", "โอนด่วน", "ดีเอสไอ", "ปปง", "แอปควบคุม", "anydesk", "police", "safe account", "dsi", "amlo", "remote app", "transfer urgently"]
+  life_events:
+    child_university: ["มหาลัย", "มหาวิทยาลัย", "ค่าเทอม", "university", "tuition", "college"]
+    baby_marriage: ["ตั้งครรภ์", "คลอด", "แต่งงาน", "มีลูก", "pregnant", "expecting", "baby", "wedding", "getting married"]
+    retirement: ["เกษียณ", "retire", "retirement"]
+    business_expansion: ["ขยายร้าน", "สาขาใหม่", "ร้านที่สอง", "second shop", "expand my business", "new branch"]
+    study_abroad: ["เรียนต่อต่างประเทศ", "ไปเรียนออสเตรเลีย", "study abroad", "studying overseas", "goes to australia"]
+    idle_cash: ["เงินนอนอยู่", "เงินเก็บเฉยๆ", "sitting idle", "just sitting there"]
+  money_stress: ["จ่ายไม่ไหว", "ไม่มีเงินจ่าย", "หมุนเงินไม่ทัน", "can't pay", "cannot pay", "struggling to pay"]
+  unmet_need: ["ผ่อนค่าเทอม", "ผ่อนเป็นงวด", "instalment", "installment", "invoice financing", "แฟคตอริ่ง", "factoring"]
+  objection: ["มีประกันแล้ว", "แพงไป", "ไม่สนใจ", "already have insurance", "too expensive", "not interested"]
+  remind_later: ["หลังปีใหม่", "ไว้ก่อน", "after new year", "maybe later", "remind me"]
+  tone_complaint: ["อีกแล้ว", "ครั้งที่สาม", "ยังไม่ได้", "ทำไม", "again", "still not", "third time", "why"]
+  confusion: ["ไม่เข้าใจ", "พูดอีกที", "งง", "don't understand", "say again", "what do you mean"]
+
+# Map life-event / signal types to candidate products (decision core picks among these)
+signal_products:
+  child_university: [EDU-SAVE, EDU-LOAN]
+  baby_marriage: [SAVE-GOAL, HEALTH-INS]
+  retirement: [RET-FUND]
+  business_expansion: [SME-LOAN, SME-INV]
+  study_abroad: [FX-ACC, TRAVEL-INS]
+  idle_cash: [TERM-DEP, EQ-FUND]
+  money_stress: [HARDSHIP, FEE-WAIVE]
+  family: [EDU-SAVE, LIFE-INS]          # e.g. "Daughter, 17" confirmed earlier -> partial context
+
+life_event_types: [child_university, baby_marriage, retirement, business_expansion, study_abroad, idle_cash, family]
+
+goals:                                   # used to compute plan cards (numbers from rules, never from the AI)
+  EDU-SAVE: {target: 200000, label: "university starts", month: "2027-05"}
+  SAVE-GOAL: {target: 100000, label: "baby arrives", month: "2027-03"}
+  RET-FUND: {target: 1000000, label: "retirement", month: "2028-12"}
+
+# Customer requests -> ask labels
+asks:
+  request_patterns: ["ช่วย", "อยากให้", "ได้ไหม", "ยังไม่ได้", "ขอให้", "ขอรบกวน", "can you", "could you", "i want", "please", "haven't received", "still haven't", "do you have"]
+  labels:
+    - {label: "Unfreeze account", any: ["อายัด", "frozen", "freeze"]}
+    - {label: "Refund fee", any: ["ค่าธรรมเนียม", "refund"]}
+    - {label: "Tuition instalments", any: ["ผ่อนค่าเทอม", "ผ่อนเป็นงวด", "instalment", "installment"]}
+    - {label: "Check invoice financing", any: ["แฟคตอริ่ง", "factoring", "invoice"]}
+    - {label: "Explain interest", any: ["ดอกเบี้ย", "interest"]}
+  done_patterns: ["จะ", "ภายใน", "will", "by ", "within", "done", "เรียบร้อย", "ยังไม่มีบริการ", "don't offer", "do not offer"]
+
+# Disclosure checklist (detected in RM speech)
+disclosures:
+  risk_disclosure: ["ความเสี่ยง", "risk"]
+  fees_explained: ["ค่าธรรมเนียม", "fee"]
+  cooling_off: ["ยกเลิกได้", "free-look", "cooling-off", "cancel within"]
+  not_bundled: ["ไม่บังคับ", "ไม่ต้องซื้อประกัน", "not required to buy", "optional", "no obligation"]
+required_disclosures:          # by product type discussed
+  savings: [fees_explained, not_bundled]
+  loan: [fees_explained, not_bundled]
+  insurance: [risk_disclosure, cooling_off, not_bundled]
+  investment: [risk_disclosure, fees_explained]
+
+# ASR clean-up
+glossary:
+  "ฟิกซ์ดีโพสิต": "fixed deposit"
+  "เอสเอ็มอี": "SME"
+  "โอทีพี": "OTP"
+  "แอปพลิเคชัน": "app"
+  "อินวอยซ์": "invoice"
+
+bot_categories:   # BOT complaint / conduct taxonomy used for reporting (fixed list)
+  - {id: service_delay, label: "Service delay / not resolved", any: ["frozen", "อายัด", "delay", "refund", "คืน", "ช้า"]}
+  - {id: fees_charges, label: "Fees and charges", any: ["fee", "ค่าธรรมเนียม", "charge"]}
+  - {id: info_forced_sales, label: "Incomplete/incorrect information or forced sales", any: ["forced", "bundled", "บังคับ", "insurance with loan"]}
+  - {id: fraud_scam, label: "Fraud / scam", any: ["scam", "police", "มิจฉาชีพ", "ตำรวจ", "safe account"]}
+  - {id: product_need, label: "Product need / suggestion", any: ["tuition", "instalment", "invoice", "retire", "ค่าเทอม", "เกษียณ"]}
+  - {id: other, label: "Other", any: []}

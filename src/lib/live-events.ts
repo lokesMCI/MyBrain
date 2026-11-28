@@ -18,11 +18,13 @@ export function normalizeCallEvent(value: unknown): CallEvent | null {
     case 'caption.partial': return { type, speaker, text: bilingual(e['text']), t: at };
     case 'caption.final': {
       const c = Object.keys(record(e['caption'])).length ? record(e['caption']) : e;
-      return { type, caption: { id: String(c['id'] ?? id), at: Number(c['at'] ?? c['t'] ?? at), speaker: c['speaker'] === 'customer' ? 'customer' : 'rm', text: bilingual(c['text']) } };
+      const original = String(c['text'] ?? '');
+      const translated = String(c['translation'] ?? '');
+      return { type, caption: { id: String(c['id'] ?? c['utteranceId'] ?? id), at: Number(c['at'] ?? c['t'] ?? at), speaker: c['speaker'] === 'customer' ? 'customer' : 'rm', text: { th: original, en: translated || original } } };
     }
     case 'cue.new': {
       const c = Object.keys(record(e['cue'])).length ? record(e['cue']) : e;
-      const kind = c['cueType'];
+      const kind = String(c['cueType'] ?? '').toLowerCase();
       if (!['opportunity', 'scam', 'compliance', 'tone', 'confusion'].includes(String(kind))) return null;
       return { type, cue: { id: String(c['id'] ?? id), at: Number(c['at'] ?? c['t'] ?? at), kind: kind as CueKind, title: bilingual(c['title']), detail: bilingual(c['detail']), ...(c['quote'] ? { quote: bilingual(c['quote']) } : {}), ...(typeof c['productId'] === 'string' ? { productId: c['productId'] } : {}) } };
     }
@@ -35,10 +37,12 @@ export function normalizeCallEvent(value: unknown): CallEvent | null {
       const a = Object.keys(record(e['ask'])).length ? record(e['ask']) : e;
       return { type, ask: { id: String(a['id'] ?? id), text: bilingual(a['text']), done: false } };
     }
-    case 'ask.done': case 'disclosure.done': return { type, id: String(e['id'] ?? e['askId'] ?? e['disclosureId'] ?? id), t: at };
-    case 'cost.update': return { type, cost: Number(e['cost'] ?? 0), tokens: Number(e['tokens'] ?? 0), asrSeconds: Number(e['asrSeconds'] ?? 0) };
+    case 'ask.done': return { type, id: String(e['id'] ?? e['askId'] ?? id), t: at };
+    case 'disclosure.done': return { type, id: String(e['id'] ?? e['item'] ?? e['disclosureId'] ?? id), t: at };
+    case 'cost.update': return { type, cost: Number(e['cost'] ?? e['usd'] ?? 0), tokens: Number(e['tokens'] ?? e['llmTokens'] ?? 0), asrSeconds: Number(e['asrSeconds'] ?? 0) };
     case 'call.ended': return { type };
     case 'ai.paused': return { type };
+    case 'nbc.update': return { type, items: Array.isArray(e['items']) ? e['items'] as import('./api').NbcItem[] : [] };
     default: return null;
   }
 }

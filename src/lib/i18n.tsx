@@ -164,6 +164,7 @@ const dict = {
   },
   translation: { en: "TH ↔ EN translation", th: "แปล TH ↔ EN" },
   sourceLang: { en: "Source language", th: "ภาษาต้นทาง" },
+  captionLang: { en: "Caption language", th: "ภาษาคำบรรยาย" },
   isan: { en: "Isan", th: "อีสาน" },
   piiRedacted: { en: "PII redacted ✓", th: "ปกปิด PII ✓" },
   aiPaused: { en: "AI paused: plain transcript only", th: "AI หยุดพัก: คำบรรยายเท่านั้น" },

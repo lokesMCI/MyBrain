@@ -30,3 +30,21 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local backend credentials
+backend/.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Python virtual environments / caches (never commit)
+.venv/
+venv/
+.uv-cache/
+
+# Any real environment file (examples are kept)
+.env
+**/.env
+!**/.env.example

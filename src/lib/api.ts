@@ -95,7 +95,18 @@ export type CallEvent =
   | { type: "cost.update"; cost: number; tokens: number; asrSeconds: number }
   | { type: "guardrail.event"; event: GuardEvent }
   | { type: "call.ended" }
-  | { type: "ai.paused" };
+  | { type: "ai.paused" }
+  | { type: "nbc.update"; items: NbcItem[] };
+/** Next best conversation: built live from the call (never shown before an opportunity is found). */
+export interface NbcItem {
+  id: string;
+  kind: "product" | "unmet";
+  title: string;
+  why: string;
+  productId?: string | null;
+  notes: string[];
+  steps: { id: string; text: string; done: boolean }[];
+}
 export interface SummaryItem {
   id: string;
   text: L;
@@ -150,6 +161,9 @@ export interface Pilot {
   themeId: string;
   facts: L;
   targetStage?: "Staff first" | "Invited cohort";
+  evidence?: string;
+  features?: string[];
+  recommended?: boolean;
 }
 export interface SecurityData {
   controls: { id: string; name: L; status: "pass" | "warn"; detail: L }[];
@@ -198,6 +212,7 @@ export interface TrustLoopApi {
   getPilotResults(id: string): Promise<PilotResults>;
   setConsent(consent: Consent): Promise<void>;
   connectCall(): Promise<void>;
+  setCallTranslation(on: boolean): Promise<void>;
   replayCall(): Promise<void>;
   dismissCue(id: string, reason: string): Promise<void>;
   toggleCheck(kind: "asks" | "disclosures", id: string): Promise<void>;
@@ -216,6 +231,7 @@ export interface TrustLoopApi {
   routeTheme(id: string, target: "product" | "rm"): Promise<void>;
   advanceTheme(id: string): Promise<void>;
   setAi(on: boolean): Promise<void>;
+  simulateComplaints(productId: string): Promise<void>;
   requestResume(id: string): Promise<void>;
   runAttacks(): Promise<AttackResult[]>;
   reportProblem(note: string): Promise<void>;
@@ -534,6 +550,7 @@ function createMockApi(): TrustLoopApi {
         emit();
       }, 1200);
     },
+    setCallTranslation: async () => {},
     replayCall: async () => {
       stopPlayback();
       playIndex = 0;
@@ -736,6 +753,13 @@ function createMockApi(): TrustLoopApi {
       const x = s.demo.monitors.find((x) => x.productId === id);
       if (x) x.pending = true;
       audit("RM", "ขออนุมัติเปิดสินค้า", "Product resume approval requested: " + id);
+      emit();
+    },
+    simulateComplaints: async (productId) => {
+      const x = s.demo.monitors.find((m) => m.productId === productId);
+      if (x) { x.complaints = 95; x.paused = true; }
+      s.demo.guardEvents.unshift({ id: `pause-${Date.now()}`, at: new Date().toISOString(), type: "PRODUCT_AUTO_PAUSED", detail: { th: "ระบบหยุดข้อเสนออัตโนมัติหลังข้อร้องเรียนเพิ่มขึ้น", en: "Product offers auto-paused after a complaint spike" } });
+      audit("system", "หยุดข้อเสนออัตโนมัติ", "Product auto-paused after simulated complaint spike");
       emit();
     },
     runAttacks: async () => {

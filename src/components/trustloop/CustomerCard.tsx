@@ -24,7 +24,7 @@ export function CustomerCard() {
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-xl bg-secondary p-3">
               <dt className="text-xs text-muted-foreground">{t("savingsBalance")}</dt>
-              <dd className="font-semibold">{c.aum}</dd>
+              <dd className="whitespace-nowrap text-[13px] font-semibold">{c.aum || "—"}</dd>
             </div>
             <div className="rounded-xl bg-secondary p-3">
               <dt className="text-xs text-muted-foreground">Since</dt>
